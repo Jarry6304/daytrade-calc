@@ -66,6 +66,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body {
   background: var(--bg);
@@ -113,6 +114,8 @@ h2 { font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 0 8px; le
 }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
 .seg button span { display: block; font-size: 11px; font-weight: 400; opacity: .85; }
+.tabs { margin-bottom: 10px; }
+.tabs button { min-height: 36px; font-weight: 700; }
 
 /* 輸入列 */
 .fields { display: grid; gap: 0; }
@@ -143,7 +146,7 @@ details > summary {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 details > summary::-webkit-details-marker { display: none; }
-details > summary .sum-main { font-weight: 500; }
+details > summary .sum-main { font-weight: 500; flex: none; }
 details > summary .sum-val { font-size: 12px; color: var(--muted); text-align: right; }
 details > summary::after { content: "調整"; font-size: 12px; font-weight: 700; color: var(--accent); flex: none; }
 details[open] > summary::after { content: "收合"; }
@@ -192,22 +195,42 @@ dl { margin: 0; }
 <body>
 <div class="wrap">
 
-  <header class="result" aria-live="polite">
-    <div class="result-top">
-      <h1>台股當沖計算機・淨損益</h1>
-      <span class="pill" id="pill">—</span>
+  <header class="result">
+    <div class="seg tabs" role="group" aria-label="交易方式">
+      <button type="button" id="tab-day" data-tab="day" aria-pressed="true">當沖</button>
+      <button type="button" id="tab-mb" data-tab="mb" aria-pressed="false">融資</button>
+      <button type="button" id="tab-ss" data-tab="ss" aria-pressed="false">融券</button>
     </div>
-    <div class="net num" id="net">—</div>
-    <div class="result-sub">
-      <span>報酬率 <b class="num" id="roi">—</b></span>
-      <span>損益兩平 <b class="num" id="be">—</b></span>
+    <div aria-live="polite">
+      <div class="result-top">
+        <h1 id="title">台股當沖計算機・淨損益</h1>
+        <span class="pill" id="pill">—</span>
+      </div>
+      <div class="net num" id="net">—</div>
+      <div class="result-sub">
+        <span><span id="roi-label">報酬率</span> <b class="num" id="roi">—</b></span>
+        <span>損益兩平 <b class="num" id="be">—</b></span>
+      </div>
     </div>
   </header>
 
-  <section>
+  <section id="sec-dir">
     <div class="seg" role="group" aria-label="當沖方向">
       <button type="button" id="dir-long" data-dir="long" aria-pressed="true">做多<span>先買後賣</span></button>
       <button type="button" id="dir-short" data-dir="short" aria-pressed="false">做空<span>先賣後買</span></button>
+    </div>
+  </section>
+
+  <section id="sec-ratio" hidden>
+    <div class="card fields">
+      <div class="field">
+        <label for="ratio"><span id="ratio-label">融資成數</span><small id="ratio-hint"></small></label>
+        <div class="stepper">
+          <button type="button" data-step="ratio:-1" aria-label="減一成">−</button>
+          <input type="text" inputmode="decimal" id="ratio" autocomplete="off">
+          <button type="button" data-step="ratio:1" aria-label="加一成">+</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -237,6 +260,14 @@ dl { margin: 0; }
           <button type="button" data-step="lots:1" aria-label="加一張">+</button>
         </div>
       </div>
+      <div class="field" id="field-days" hidden>
+        <label for="days">持有天數<small>計息日曆天，隔日填 1</small></label>
+        <div class="stepper">
+          <button type="button" data-step="days:-1" aria-label="減一天">−</button>
+          <input type="text" inputmode="numeric" id="days" autocomplete="off">
+          <button type="button" data-step="days:1" aria-label="加一天">+</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -249,19 +280,19 @@ dl { margin: 0; }
       <div class="fields">
         <div class="field block">
           <div class="seg" role="group" aria-label="商品類型">
-            <button type="button" id="type-stock" data-type="stock" aria-pressed="true">股票<span>當沖稅 0.15%</span></button>
+            <button type="button" id="type-stock" data-type="stock" aria-pressed="true">股票<span id="type-stock-sub">當沖稅 0.15%</span></button>
             <button type="button" id="type-etf" data-type="etf" aria-pressed="false">股票型 ETF<span>稅 0.1%</span></button>
           </div>
         </div>
         <div class="field">
-          <label for="disc">手續費折數<small>2.8 折填 2.8，沒打折填 10</small></label>
+          <label for="disc">手續費折數<small>三個分頁共用；2.8 折填 2.8，沒打折填 10</small></label>
           <div class="stepper plain">
             <input type="text" inputmode="decimal" id="disc" autocomplete="off">
             <span class="unit">折</span>
           </div>
         </div>
         <div class="field">
-          <label for="minfee">最低手續費<small>每筆不足時以此計</small></label>
+          <label for="minfee">最低手續費<small>三個分頁共用；每筆不足時以此計</small></label>
           <div class="stepper plain">
             <input type="text" inputmode="numeric" id="minfee" autocomplete="off">
             <span class="unit">元</span>
@@ -274,26 +305,33 @@ dl { margin: 0; }
             <span class="unit">%</span>
           </div>
         </div>
+        <div class="field" id="field-borrow" hidden>
+          <label for="borrow">融券手續費率<small>借券費，依賣出金額計</small></label>
+          <div class="stepper plain">
+            <input type="text" inputmode="decimal" id="borrow" autocomplete="off">
+            <span class="unit">%</span>
+          </div>
+        </div>
+        <div class="field" id="field-rate" hidden>
+          <label for="rate"><span id="rate-label">融資年利率</span><small id="rate-hint">券商向你收的利息</small></label>
+          <div class="stepper plain">
+            <input type="text" inputmode="decimal" id="rate" autocomplete="off">
+            <span class="unit">%</span>
+          </div>
+        </div>
       </div>
     </details>
   </section>
 
   <section>
     <h2>費用明細</h2>
-    <dl class="card">
-      <div class="row"><dt>買進金額</dt><dd id="d-buy">—</dd></div>
-      <div class="row"><dt>賣出金額</dt><dd id="d-sell">—</dd></div>
-      <div class="row"><dt>買進手續費</dt><dd id="d-feeb">—</dd></div>
-      <div class="row"><dt>賣出手續費</dt><dd id="d-fees">—</dd></div>
-      <div class="row"><dt>證交稅</dt><dd id="d-tax">—</dd></div>
-      <div class="row total"><dt>交易成本合計</dt><dd id="d-cost">—</dd></div>
-    </dl>
+    <dl class="card" id="detail"></dl>
   </section>
 
   <section>
     <h2>各檔位損益（點一列即設為出場價）</h2>
     <div class="card">
-      <div class="ladder-head"><span>出場價</span><span>漲跌</span><span>淨損益</span></div>
+      <div class="ladder-head"><span id="ladder-exit">出場價</span><span>漲跌</span><span>淨損益</span></div>
       <div class="ladder" id="ladder"></div>
       <button type="button" class="more" id="more">再顯示上下各 10 檔</button>
     </div>
@@ -302,32 +340,59 @@ dl { margin: 0; }
   <div class="note">
     <p>紅色是獲利、綠色是虧損（台股慣例）。</p>
     <p>手續費以成交金額 × 0.1425% × 折數計算，小數無條件捨去；證交稅同樣捨去小數。月退折讓的券商，當下扣款會比這裡高，以對帳單為準。</p>
-    <p>股票當沖稅率 0.15% 適用到 2027 年底；股票型 ETF 一律 0.1%。</p>
+    <p>股票當沖稅率 0.15% 適用到 2027 年底；股票型 ETF 一律 0.1%。融資、融券隔日以後才沖銷，股票證交稅是 0.3%。</p>
+    <p>融資：融資金額＝每張成交金額 × 成數，千元以下捨去，其餘為自備款；利息＝融資金額 × 年利率 × 天數 ÷ 365。</p>
+    <p>融券：保證金＝成交金額 × 成數，百元以下進位；融券手續費（借券費）依賣出金額計；融券利息是券商付給你的，會抵減成本。</p>
+    <p>最低融券保證金成數平常是 9 成，2026/11/23 起限空措施期間為 15 成；個股另有調整時以券商公告為準。各券商的利率、借券費率與進位方式不同，以對帳單為準。</p>
   </div>
 </div>
 
 <script>
 (function () {
   "use strict";
-  var KEY = "tw-daytrade-calc-v1";
+  var KEY = "tw-daytrade-calc-v2", KEY_V1 = "tw-daytrade-calc-v1";
   var TIERS = {
     stock: [[1000, 1], [5000, 5], [10000, 10], [50000, 50], [100000, 100], [Infinity, 500]],
     etf: [[5000, 1], [Infinity, 5]]
   };
-  var TAX_DEFAULT = { stock: "0.15", etf: "0.1" };
+  var TABS = ["day", "mb", "ss"];           // 當沖／融資／融券
+  var SHARED = ["disc", "minfee"];          // 三個分頁共用
+  var TAX_DEFAULT = {
+    day: { stock: "0.15", etf: "0.1" },
+    mb: { stock: "0.3", etf: "0.1" },
+    ss: { stock: "0.3", etf: "0.1" }
+  };
   // 範例起始值
-  var state = { dir: "long", type: "stock", entry: "185.5", exit: "187", lots: "2", disc: "6", minfee: "20", tax: "0.15" };
+  var state = {
+    tab: "day", disc: "6", minfee: "20",
+    day: { dir: "long", type: "stock", entry: "185.5", exit: "187", lots: "2", tax: "0.15" },
+    mb: { type: "stock", entry: "185.5", exit: "187", lots: "1", tax: "0.3", ratio: "6", rate: "6.5", days: "1" },
+    ss: { type: "stock", entry: "255", exit: "253", lots: "1", tax: "0.3", ratio: "15", rate: "0.01", borrow: "0.08", days: "1" }
+  };
   var span = 10;
 
+  function merge(dst, src) {
+    Object.keys(dst).forEach(function (k) {
+      if (typeof dst[k] === "object") { if (src[k] && typeof src[k] === "object") merge(dst[k], src[k]); }
+      else if (typeof src[k] === "string") dst[k] = src[k];
+    });
+  }
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (saved && typeof saved === "object") {
-      Object.keys(state).forEach(function (k) { if (typeof saved[k] === "string") state[k] = saved[k]; });
+    if (saved && typeof saved === "object") merge(state, saved);
+    else {
+      // 舊版（只有當沖）的設定搬過來
+      var old = JSON.parse(localStorage.getItem(KEY_V1) || "null");
+      if (old && typeof old === "object") { merge(state, old); merge(state.day, old); }
     }
   } catch (e) {}
+  if (TABS.indexOf(state.tab) < 0) state.tab = "day";
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
   function $(id) { return document.getElementById(id); }
+  function cur() { return state[state.tab]; }
+  function dir() { return state.tab === "day" ? state.day.dir : state.tab === "mb" ? "long" : "short"; }
+  function owner(k) { return SHARED.indexOf(k) >= 0 ? state : cur(); }
 
   // 價格一律以「分」的整數運算
   function toCents(s) { var v = parseFloat(s); return isFinite(v) && v > 0 ? Math.round(v * 100) : 0; }
@@ -339,55 +404,124 @@ dl { margin: 0; }
     var t = TIERS[type];
     for (var i = 0; i < t.length; i++) if (c <= t[i][0]) return Math.max(1, Math.ceil(c / t[i][1]) * t[i][1] - t[i][1]);
   }
-
-  function calc(buyC, sellC, lots, dh, minFee, taxK) {
-    var buy = buyC * 10 * lots, sell = sellC * 10 * lots;
-    var fee = function (a) { return Math.max(minFee, Math.floor(a * 1425 * dh / 1e9)); };
-    var feeB = fee(buy), feeS = fee(sell), tax = Math.floor(sell * taxK / 1e5);
-    return { buy: buy, sell: sell, feeB: feeB, feeS: feeS, tax: tax, cost: feeB + feeS + tax, net: sell - buy - feeB - feeS - tax };
-  }
+  function nonNeg(s, fallback) { var v = parseFloat(s); return isFinite(v) && v >= 0 ? v : fallback; }
 
   function params() {
-    var d = parseFloat(state.disc), mf = parseInt(state.minfee, 10), tx = parseFloat(state.tax), lots = parseInt(state.lots, 10);
+    var s = cur(), d = parseFloat(state.disc), mf = parseInt(state.minfee, 10), lots = parseInt(s.lots, 10), days = parseInt(s.days, 10);
+    var ratio = nonNeg(s.ratio, 0);
+    if (state.tab === "mb") ratio = Math.min(ratio, 10);
     return {
-      entry: toCents(state.entry), exit: toCents(state.exit),
+      tab: state.tab,
+      entry: toCents(s.entry), exit: toCents(s.exit),
       lots: isFinite(lots) && lots > 0 ? lots : 0,
       dh: isFinite(d) && d > 0 ? Math.round(Math.min(d, 10) * 100) : 1000,
       minFee: isFinite(mf) && mf >= 0 ? mf : 0,
-      taxK: isFinite(tx) && tx >= 0 ? Math.round(tx * 1000) : 0
+      taxK: Math.round(nonNeg(s.tax, 0) * 1000),
+      ratioK: Math.round(ratio * 100),                  // 6 成 → 600（千分比）
+      rateK: Math.round(nonNeg(s.rate, 0) * 1000),      // 年利率 6.5% → 6500
+      borrowK: Math.round(nonNeg(s.borrow, 0) * 1000),  // 0.08% → 80
+      days: isFinite(days) && days >= 0 ? days : 0
     };
   }
+
+  function calc(buyC, sellC, p) {
+    var buy = buyC * 10 * p.lots, sell = sellC * 10 * p.lots;
+    var fee = function (a) { return Math.max(p.minFee, Math.floor(a * 1425 * p.dh / 1e9)); };
+    var r = { buy: buy, sell: sell, feeB: fee(buy), feeS: fee(sell), tax: Math.floor(sell * p.taxK / 1e5),
+      loan: 0, own: 0, margin: 0, borrow: 0, interest: 0 };
+    if (p.tab === "mb") {
+      // 融資金額：每張成交金額 × 成數，千元以下捨去
+      r.loan = Math.floor(buyC * 10 * p.ratioK / 1e6) * 1000 * p.lots;
+      r.own = buy - r.loan;
+      r.interest = Math.round(r.loan * p.rateK * p.days / 365e5);
+    } else if (p.tab === "ss") {
+      // 保證金：成交金額 × 成數，百元以下進位
+      r.margin = Math.ceil(sell * p.ratioK / 1e5) * 100;
+      r.borrow = Math.floor(sell * p.borrowK / 1e5);
+      // 融券利息由券商付給投資人，以負數計入成本
+      r.interest = -Math.floor((r.margin + sell - r.feeS - r.tax - r.borrow) * p.rateK * p.days / 365e5);
+    }
+    r.cost = r.feeB + r.feeS + r.tax + r.borrow + r.interest;
+    r.net = sell - buy - r.cost;
+    return r;
+  }
   function resultAt(p, exitC) {
-    return state.dir === "long"
-      ? calc(p.entry, exitC, p.lots, p.dh, p.minFee, p.taxK)
-      : calc(exitC, p.entry, p.lots, p.dh, p.minFee, p.taxK);
+    return dir() === "long" ? calc(p.entry, exitC, p) : calc(exitC, p.entry, p);
   }
 
   function fmtP(c) { return (c / 100).toFixed(2); }
   function fmtN(n) { return Math.abs(n).toLocaleString("zh-TW"); }
   function fmtSigned(n) { return (n > 0 ? "+" : n < 0 ? "−" : "") + fmtN(n); }
+  function fmtCost(n) { return (n < 0 ? "−" : "") + fmtN(n); }
   function cls(n) { return n > 0 ? "gain" : n < 0 ? "loss" : ""; }
 
   function breakeven(p) {
-    var c = p.entry, step = state.dir === "long" ? tickUp : tickDown;
+    var c = p.entry, step = dir() === "long" ? tickUp : tickDown, type = cur().type;
     for (var i = 0; i <= 400; i++) {
       if (resultAt(p, c).net >= 0) return { price: c, ticks: i };
-      var n = step(c, state.type);
+      var n = step(c, type);
       if (n === c) break;
       c = n;
     }
     return null;
   }
 
+  function detailRows(p, r) {
+    var cheng = (p.ratioK / 100) + " 成", d = p.days + " 天";
+    if (p.tab === "mb") return [
+      ["買進金額", fmtN(r.buy)], ["賣出金額", fmtN(r.sell)],
+      ["融資金額（" + cheng + "）", fmtN(r.loan)], ["自備款", fmtN(r.own)],
+      ["買進手續費", fmtN(r.feeB)], ["賣出手續費", fmtN(r.feeS)], ["證交稅", fmtN(r.tax)],
+      ["融資利息（" + d + "）", fmtN(r.interest)]
+    ];
+    if (p.tab === "ss") return [
+      ["融券賣出金額", fmtN(r.sell)], ["買回金額", fmtN(r.buy)],
+      ["融券保證金（" + cheng + "）", fmtN(r.margin)],
+      ["賣出手續費", fmtN(r.feeS)], ["買回手續費", fmtN(r.feeB)], ["證交稅", fmtN(r.tax)],
+      ["融券手續費（借券費）", fmtN(r.borrow)],
+      ["融券利息收入（" + d + "）", fmtCost(r.interest)]
+    ];
+    return [
+      ["買進金額", fmtN(r.buy)], ["賣出金額", fmtN(r.sell)],
+      ["買進手續費", fmtN(r.feeB)], ["賣出手續費", fmtN(r.feeS)], ["證交稅", fmtN(r.tax)]
+    ];
+  }
+
   function render() {
-    var p = params();
-    $("dir-long").setAttribute("aria-pressed", state.dir === "long");
-    $("dir-short").setAttribute("aria-pressed", state.dir === "short");
-    $("type-stock").setAttribute("aria-pressed", state.type === "stock");
-    $("type-etf").setAttribute("aria-pressed", state.type === "etf");
-    $("entry-hint").textContent = state.dir === "long" ? "買進" : "賣出（放空）";
-    $("exit-hint").textContent = state.dir === "long" ? "賣出" : "買回";
-    $("sum-val").textContent = (state.type === "stock" ? "股票" : "ETF") + "・手續費 " + (p.dh / 100) + " 折・最低 " + p.minFee + " 元・稅 " + (p.taxK / 1000) + "%";
+    var p = params(), s = cur(), tab = state.tab, long = dir() === "long";
+    TABS.forEach(function (t) { $("tab-" + t).setAttribute("aria-pressed", tab === t); });
+    $("dir-long").setAttribute("aria-pressed", state.day.dir === "long");
+    $("dir-short").setAttribute("aria-pressed", state.day.dir === "short");
+    $("type-stock").setAttribute("aria-pressed", s.type === "stock");
+    $("type-etf").setAttribute("aria-pressed", s.type === "etf");
+    $("type-stock-sub").textContent = tab === "day" ? "當沖稅 0.15%" : "稅 0.3%";
+
+    // 各分頁專屬欄位
+    $("sec-dir").hidden = tab !== "day";
+    $("sec-ratio").hidden = tab === "day";
+    $("field-days").hidden = tab === "day";
+    $("field-rate").hidden = tab === "day";
+    $("field-borrow").hidden = tab !== "ss";
+    $("title").textContent = { day: "台股當沖計算機・淨損益", mb: "融資試算・淨損益", ss: "融券試算・淨損益" }[tab];
+    $("roi-label").textContent = { day: "報酬率", mb: "自備款報酬率", ss: "保證金報酬率" }[tab];
+    $("entry-hint").textContent = { day: long ? "買進" : "賣出（放空）", mb: "融資買進", ss: "融券賣出（放空）" }[tab];
+    $("exit-hint").textContent = { day: long ? "賣出" : "買回", mb: "融資賣出", ss: "融券買回（回補）" }[tab];
+    $("ladder-exit").textContent = { day: "出場價", mb: "賣出價", ss: "回補價" }[tab];
+    if (tab === "mb") {
+      $("ratio-label").textContent = "融資成數";
+      $("ratio-hint").textContent = "借 " + (p.ratioK / 10) + "%・自備 " + ((1000 - p.ratioK) / 10) + "%";
+      $("rate-label").textContent = "融資年利率";
+      $("rate-hint").textContent = "券商向你收的利息";
+    } else if (tab === "ss") {
+      $("ratio-label").textContent = "融券保證金成數";
+      $("ratio-hint").textContent = "保證金＝賣出金額 × " + (p.ratioK / 10) + "%";
+      $("rate-label").textContent = "融券年利率";
+      $("rate-hint").textContent = "券商付給你的利息";
+    }
+    var sum = (s.type === "stock" ? "股票" : "ETF") + "・手續費 " + (p.dh / 100) + " 折・最低 " + p.minFee + " 元・稅 " + (p.taxK / 1000) + "%";
+    if (tab === "mb") sum += "・利率 " + (p.rateK / 1000) + "%";
+    if (tab === "ss") sum += "・借券費 " + (p.borrowK / 1000) + "%";
+    $("sum-val").textContent = sum;
 
     var net = $("net"), pill = $("pill");
     var ok = p.entry > 0 && p.exit > 0 && p.lots > 0;
@@ -395,7 +529,7 @@ dl { margin: 0; }
       net.className = "net num"; net.textContent = "—";
       pill.className = "pill"; pill.textContent = "請輸入價格與張數";
       $("roi").textContent = "—"; $("be").textContent = "—";
-      ["d-buy", "d-sell", "d-feeb", "d-fees", "d-tax", "d-cost"].forEach(function (id) { $(id).textContent = "—"; });
+      $("detail").innerHTML = "";
       $("ladder").innerHTML = "";
       return;
     }
@@ -404,23 +538,23 @@ dl { margin: 0; }
     net.innerHTML = fmtSigned(r.net) + "<small>元</small>";
     pill.className = "pill " + cls(r.net);
     pill.textContent = r.net > 0 ? "獲利" : r.net < 0 ? "虧損" : "持平";
-    var base = state.dir === "long" ? r.buy : r.sell;
-    var roi = r.net / base * 100;
-    $("roi").textContent = (roi > 0 ? "+" : roi < 0 ? "−" : "") + Math.abs(roi).toFixed(2) + "%";
+    var base = tab === "mb" ? r.own : tab === "ss" ? r.margin : long ? r.buy : r.sell;
+    var roi = base > 0 ? r.net / base * 100 : NaN;
+    $("roi").textContent = isFinite(roi) ? (roi > 0 ? "+" : roi < 0 ? "−" : "") + Math.abs(roi).toFixed(2) + "%" : "—";
     var be = breakeven(p);
-    $("be").textContent = be ? fmtP(be.price) + "（" + (state.dir === "long" ? "漲 " : "跌 ") + be.ticks + " 檔）" : "超出試算範圍";
-    $("d-buy").textContent = fmtN(r.buy);
-    $("d-sell").textContent = fmtN(r.sell);
-    $("d-feeb").textContent = fmtN(r.feeB);
-    $("d-fees").textContent = fmtN(r.feeS);
-    $("d-tax").textContent = fmtN(r.tax);
-    $("d-cost").textContent = fmtN(r.cost);
+    $("be").textContent = be ? fmtP(be.price) + "（" + (long ? "漲 " : "跌 ") + be.ticks + " 檔）" : "超出試算範圍";
+
+    var rows = detailRows(p, r).map(function (x) {
+      return '<div class="row"><dt>' + x[0] + "</dt><dd>" + x[1] + "</dd></div>";
+    });
+    rows.push('<div class="row total"><dt>交易成本合計</dt><dd>' + fmtCost(r.cost) + "</dd></div>");
+    $("detail").innerHTML = rows.join("");
 
     // 檔位表：進場價上下各 span 檔，價格由高到低
     var ups = [], downs = [], c = p.entry, i, n;
-    for (i = 0; i < span; i++) { n = tickUp(c, state.type); ups.push(n); c = n; }
+    for (i = 0; i < span; i++) { n = tickUp(c, s.type); ups.push(n); c = n; }
     c = p.entry;
-    for (i = 0; i < span; i++) { n = tickDown(c, state.type); if (n === c) break; downs.push(n); c = n; }
+    for (i = 0; i < span; i++) { n = tickDown(c, s.type); if (n === c) break; downs.push(n); c = n; }
     var prices = ups.reverse().concat([p.entry], downs);
     var html = "";
     prices.forEach(function (pc) {
@@ -438,32 +572,39 @@ dl { margin: 0; }
     $("more").hidden = span >= 50;
   }
 
+  var FIELDS = ["entry", "exit", "lots", "days", "ratio", "disc", "minfee", "tax", "borrow", "rate"];
   function fill() {
-    ["entry", "exit", "lots", "disc", "minfee", "tax"].forEach(function (k) { $(k).value = state[k]; });
+    FIELDS.forEach(function (k) { var v = owner(k)[k]; $(k).value = typeof v === "string" ? v : ""; });
   }
 
-  ["entry", "exit", "lots", "disc", "minfee", "tax"].forEach(function (k) {
-    $(k).addEventListener("input", function (e) { state[k] = e.target.value.trim(); save(); render(); });
+  FIELDS.forEach(function (k) {
+    $(k).addEventListener("input", function (e) { owner(k)[k] = e.target.value.trim(); save(); render(); });
     $(k).addEventListener("focus", function (e) { e.target.select(); });
   });
 
   document.addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.dir) { state.dir = b.dataset.dir; }
-    else if (b.dataset.type) { state.type = b.dataset.type; state.tax = TAX_DEFAULT[state.type]; }
+    var s = cur();
+    if (b.dataset.tab) { state.tab = b.dataset.tab; span = 10; }
+    else if (b.dataset.dir) { state.day.dir = b.dataset.dir; }
+    else if (b.dataset.type) { s.type = b.dataset.type; s.tax = TAX_DEFAULT[state.tab][s.type]; }
     else if (b.dataset.step) {
       var parts = b.dataset.step.split(":"), k = parts[0], up = parts[1] === "1";
-      if (k === "lots") {
-        var l = parseInt(state.lots, 10) || 0;
-        state.lots = String(Math.max(1, l + (up ? 1 : -1)));
+      if (k === "lots" || k === "days") {
+        var l = parseInt(s[k], 10) || 0;
+        s[k] = String(Math.max(1, l + (up ? 1 : -1)));
+      } else if (k === "ratio") {
+        var v = nonNeg(s.ratio, 0) + (up ? 1 : -1);
+        var lo = state.tab === "mb" ? 0 : 1, hi = state.tab === "mb" ? 10 : 99;
+        s.ratio = String(Math.round(Math.min(hi, Math.max(lo, v)) * 10) / 10);
       } else {
-        var c = toCents(state[k]);
+        var c = toCents(s[k]);
         if (!c) return;
-        state[k] = fmtP(up ? tickUp(c, state.type) : tickDown(c, state.type));
+        s[k] = fmtP(up ? tickUp(c, s.type) : tickDown(c, s.type));
       }
     }
-    else if (b.dataset.price) { state.exit = fmtP(parseInt(b.dataset.price, 10)); }
+    else if (b.dataset.price) { s.exit = fmtP(parseInt(b.dataset.price, 10)); }
     else if (b.id === "more") { span = Math.min(50, span + 10); render(); return; }
     else return;
     save(); fill(); render();
